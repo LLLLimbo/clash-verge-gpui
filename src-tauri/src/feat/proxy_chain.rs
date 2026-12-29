@@ -9,7 +9,6 @@ use crate::{
         handle::Handle,
         notify::{Refresh, announce},
     },
-    enhance::proxy_chain::PREFIX,
 };
 use anyhow::{Context as _, Result, ensure};
 use clash_verge_profile::ProxyChain;
@@ -27,15 +26,6 @@ pub enum ChainAction {
     Pick(Option<String>),
 }
 
-#[derive(Debug)]
-pub(crate) struct UnavailableChainNode(String);
-
-impl std::fmt::Display for UnavailableChainNode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Proxy unavailable: {}", self.0)
-    }
-}
-
 // Saved chains remain selectable in the app and tray without adding idle hops to Mihomo.
 pub(crate) async fn selectable_proxies() -> tauri_plugin_mihomo::Result<Proxies> {
     let mut snapshot = Handle::mihomo().get_proxies().await?;
@@ -47,11 +37,7 @@ pub(crate) async fn selectable_proxies() -> tauri_plugin_mihomo::Result<Proxies>
                 && let Some(members) = &mut group.all
             {
                 let exit = chain.name.as_str();
-                if let Some(index) = members.iter().position(|member| member == exit) {
-                    members[..=index].rotate_right(1);
-                } else {
-                    members.insert(0, exit.to_owned());
-                }
+                chain.promote(members);
                 snapshot.proxies.entry(exit.to_owned()).or_insert_with(|| Proxy {
                     name: exit.to_owned(),
                     proxy_type: ProxyType::Unknown("Chain".into()),
@@ -79,7 +65,6 @@ pub(super) async fn chain_selection(group: &str, node: &str, unfix: bool) -> Opt
 }
 
 async fn connect(group: &str, nodes: &[String], live: &Proxy, previous: Option<String>) -> Result<ProxyChain> {
-    ensure!(nodes.len() >= 2, "A chain needs at least two nodes");
     ensure!(
         matches!(live.proxy_type, ProxyType::Selector | ProxyType::URLTest),
         "Proxy group is not selectable"
@@ -92,22 +77,12 @@ async fn connect(group: &str, nodes: &[String], live: &Proxy, previous: Option<S
         .and_then(|config| config.get("proxies"))
         .and_then(|nodes| nodes.as_sequence())
         .context("No proxy nodes")?;
-    for node in nodes {
-        ensure!(
-            !node.starts_with(PREFIX)
-                && members.iter().any(|member| member == node.as_str())
-                && proxies
-                    .iter()
-                    .any(|p| p.get("name").and_then(|n| n.as_str()) == Some(node.as_str())),
-            UnavailableChainNode(node.clone())
-        );
-    }
-    let path = nodes.iter().map(|node| node.as_str()).collect::<Vec<_>>().join(" → ");
-    Ok(ProxyChain {
-        name: format!("{PREFIX}{path} 〔{group}〕").into(),
-        nodes: nodes.to_vec(),
-        previous,
-    })
+    Ok(ProxyChain::connect(group, nodes.to_vec(), previous, |node| {
+        members.iter().any(|member| member == node)
+            && proxies
+                .iter()
+                .any(|p| p.get("name").and_then(|n| n.as_str()) == Some(node))
+    })?)
 }
 
 pub(super) async fn apply_proxy_chain(

@@ -1,0 +1,51 @@
+[package]
+name = "clash-verge-app"
+version = "0.3.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+clash-verge-network.workspace = true
+clash-verge-media-unlock.workspace = true
+clash-verge-profile.workspace = true
+clash-verge-proxy-view.workspace = true
+clash-verge-subscription.workspace = true
+clash-verge-task.workspace = true
+futures.workspace = true
+ipnet = { workspace = true, features = ["serde"] }
+reqwest.workspace = true
+serde = { workspace = true, features = ["derive", "rc"] }
+serde_json.workspace = true
+serde_yaml_ng.workspace = true
+tristr.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net", "process"] }
+
+[target.'cfg(windows)'.dependencies]
+base64 = "0.22.1"
+dunce = "1.0.5"
+http-body-util = "0.1.5"
+hyper = { version = "1.11.0", features = ["client", "http1"] }
+hyper-util = { version = "0.1.20", features = ["tokio"] }
+percent-encoding = "2.3.2"
+tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["handshake"] }
+uuid = { version = "1.24.0", features = ["v4"] }
+windows-sys = { workspace = true, features = [
+  "Win32_Networking_WinInet",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_Security_Cryptography",
+  "Win32_System_Com",
+  "Win32_System_Pipes",
+  "Win32_System_Registry",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-service = "0.8.1"
+winreg = "0.56.0"
+sha2.workspace = true
+zeroize = "1.9.0"
+tempfile.workspace = true
+
+[lints]
+workspace = true

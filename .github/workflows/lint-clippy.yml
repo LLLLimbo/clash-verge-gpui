@@ -19,6 +19,7 @@ jobs:
     outputs:
       matrix: ${{ steps.scope.outputs.matrix }}
       desktop: ${{ steps.scope.outputs.desktop }}
+      gpui: ${{ steps.scope.outputs.gpui }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,7 +51,7 @@ jobs:
             args+=(--deep)
           fi
           cargo make rust-scope "${args[@]}" --output "$RUNNER_TEMP/plan.json"
-          jq -r '"matrix=\(.matrix)", "desktop=\(.desktop)", "boundaries=\(.boundaries)", "format=\(.formatTask)"' \
+          jq -r '"matrix=\(.matrix)", "desktop=\(.desktop)", "gpui=\(.gpui)", "boundaries=\(.boundaries)", "format=\(.formatTask)"' \
             "$RUNNER_TEMP/plan.json" >> "$GITHUB_OUTPUT"
       - name: Check crate boundaries
         if: steps.scope.outputs.boundaries == 'true'
@@ -129,9 +130,21 @@ jobs:
         if: needs.plan.outputs.desktop == 'validate'
         run: cargo make desktop-logging-check
 
+  gpui:
+    needs: plan
+    if: needs.plan.outputs.gpui == 'true'
+    runs-on: windows-latest
+    steps:
+      - *checkout
+      - *make
+      - *rust
+      - *cache
+      - run: cargo make gpui-format-check
+      - run: cargo make gpui-validate
+
   result:
     name: Rust validation
-    needs: [plan, crates, desktop]
+    needs: [plan, crates, desktop, gpui]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -140,8 +153,11 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           CRATES: ${{ needs.crates.result }}
           DESKTOP: ${{ needs.desktop.result }}
+          GPUI: ${{ needs.gpui.result }}
           EXPECT_CRATES: ${{ needs.plan.outputs.matrix == '[]' && 'skipped' || 'success' }}
           EXPECT_DESKTOP: ${{ needs.plan.outputs.desktop == 'none' && 'skipped' || 'success' }}
+          EXPECT_GPUI: ${{ needs.plan.outputs.gpui == 'true' && 'success' || 'skipped' }}
         run: |
           echo "Plan: $PLAN; crates: $CRATES (expected $EXPECT_CRATES); desktop: $DESKTOP (expected $EXPECT_DESKTOP)" >> "$GITHUB_STEP_SUMMARY"
-          [[ "$PLAN" == success && "$CRATES" == "$EXPECT_CRATES" && "$DESKTOP" == "$EXPECT_DESKTOP" ]]
+          echo "GPUI: $GPUI (expected $EXPECT_GPUI)" >> "$GITHUB_STEP_SUMMARY"
+          [[ "$PLAN" == success && "$CRATES" == "$EXPECT_CRATES" && "$DESKTOP" == "$EXPECT_DESKTOP" && "$GPUI" == "$EXPECT_GPUI" ]]

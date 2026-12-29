@@ -16,6 +16,13 @@ function make(...task) {
   execFileSync('cargo', ['make', ...task], { stdio: 'inherit' })
 }
 
+function requireCrate(members, name) {
+  const result = plan(members, [], { package: name })
+  if (!result.crates.includes(name))
+    throw new Error(`Expected a workspace package under crates/, got: ${name}`)
+  if (result.unavailable.length) throw new Error(`${name} requires Linux`)
+}
+
 function main(action, args) {
   if (action === 'frontend-scope') {
     if (args.length !== 1) throw new Error('Expected one base revision')
@@ -61,10 +68,7 @@ function main(action, args) {
       new Set(packages).size !== packages.length
     )
       throw new Error('Expected a nonempty array of unique package names')
-    for (const pkg of packages) {
-      if (plan(members, [], { package: pkg }).unavailable.length)
-        throw new Error(`${pkg} requires Linux`)
-    }
+    for (const pkg of packages) requireCrate(members, pkg)
     runPackages(packages, `crate-${action}`)
     return
   }
@@ -75,8 +79,7 @@ function main(action, args) {
   }
   if (action === 'input') {
     if (args.length !== 1) throw new Error('Expected exactly one crate name')
-    if (plan(members, [], { package: args[0] }).unavailable.length)
-      throw new Error(`${args[0]} requires Linux`)
+    requireCrate(members, args[0])
     return
   }
   const { values } = parseArgs({
@@ -104,6 +107,7 @@ function main(action, args) {
       ? []
       : pendingPaths()
   const result = plan(members, paths, values)
+  if (action === 'crates' && name !== undefined) requireCrate(members, name)
   if (action === 'scope') {
     const json = JSON.stringify(result)
     if (output !== undefined) writeFileSync(output, `${json}\n`)
@@ -144,6 +148,10 @@ function validate(result, cratesOnly, dryRun) {
   }
   if (!cratesOnly && result.localDesktop !== 'none')
     run(`desktop-${result.localDesktop}`)
+  if (!cratesOnly && result.gpui) {
+    if (result.host === 'win32') run('gpui-validate')
+    else console.log('Clash Verge GPUI requires Windows; not run')
+  }
 }
 
 try {

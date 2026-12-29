@@ -2,7 +2,7 @@ mod groups;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-pub use groups::{parent_selector, runtime_groups, tray_group_order};
+pub use groups::{parent_selector, rules_reach, runtime_groups, tray_group_order};
 use serde::Serialize;
 use tristr::alias::String;
 

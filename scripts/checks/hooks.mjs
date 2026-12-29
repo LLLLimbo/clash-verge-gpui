@@ -112,7 +112,7 @@ function pushChecks(paths, pending, contract) {
     (checks.rust.length || checks.contract) && pending.some(isRustInput)
       ? workspace()
       : null
-  const desktopOnly = members && !plan(members, checks.rust).boundaries
+  const scope = members && plan(members, checks.rust)
   const dirty = pending.find((path) => {
     if (
       (path.startsWith('.github/workflows/') &&
@@ -122,8 +122,15 @@ function pushChecks(paths, pending, contract) {
       return false
     if (path === 'Makefile.toml' || path.startsWith('makefiles/'))
       return Boolean(checks.rust.length || checks.contract || checks.frontend)
-    if ((checks.rust.length || checks.contract) && isRustInput(path))
-      return !desktopOnly || plan(members, [path]).desktop !== 'none'
+    if ((checks.rust.length || checks.contract) && isRustInput(path)) {
+      if (!scope || scope.boundaries) return true
+      const other = plan(members, [path])
+      return (
+        ((checks.contract || scope.desktop !== 'none') &&
+          other.desktop !== 'none') ||
+        (scope.gpui && other.gpui)
+      )
+    }
     return (
       (checks.contract && isContract(path)) ||
       (checks.frontend && isFrontend(path))

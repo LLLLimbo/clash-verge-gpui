@@ -1,0 +1,10 @@
+Clash Verge GPUI geodata
+
+Country.mmdb, ASN.mmdb (GeoLite2-ASN.mmdb), geoip.dat and geosite.dat
+are distributed by MetaCubeX at https://github.com/MetaCubeX/meta-rules-dat
+Sources and credits: https://github.com/MetaCubeX/meta-rules-dat#readme
+Country and IP data: https://github.com/Loyalsoldier/geoip
+ASN data: https://github.com/xishang0128/geoip
+
+This product includes GeoLite2 data created by MaxMind, available from
+https://www.maxmind.com.

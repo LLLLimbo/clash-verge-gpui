@@ -1,9 +1,10 @@
 use super::{CmdResult, CommandFailure};
 use crate::{cmd::StringifyErr as _, config::Config, core::handle::Handle};
+use clash_verge_profile::proxy_chain::ChainError;
 use clash_verge_proxy_view::ProxyViewV1;
 
 fn selection_error(error: anyhow::Error) -> CommandFailure {
-    if error.is::<crate::feat::UnavailableChainNode>() {
+    if matches!(error.downcast_ref::<ChainError>(), Some(ChainError::Unavailable(_))) {
         CommandFailure::coded("PROXY_CHAIN_UNAVAILABLE", error)
     } else {
         CommandFailure::plain(error)

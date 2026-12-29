@@ -27,8 +27,9 @@ export function workspace() {
 
 export function isRustInput(path) {
   return (
-    /^(crates|src-tauri)\/AGENTS\.md$/.test(path) ||
-    (/^(crates|src-tauri)\//.test(path) && !path.endsWith('.md')) ||
+    /^(crates|src-tauri|desktop)\/AGENTS\.md$/.test(path) ||
+    (/^(crates|src-tauri|desktop)\//.test(path) && !path.endsWith('.md')) ||
+    path === 'scripts/build/gpui.ps1' ||
     /(^|\/)(Cargo\.(toml|lock)|.*\.rs)$/.test(path) ||
     path.startsWith('.cargo/') ||
     /^scripts\/checks\/(hooks|run|rust)\.mjs$/.test(path) ||
@@ -72,21 +73,30 @@ export function checkPlatforms(members) {
 
 export function plan(members, paths, options = {}) {
   const packages = cratePackages(members)
+  const native = members.filter((pkg) => pkg.dir.startsWith('desktop/'))
   const selected = new Set()
   let full = options.all ?? false
   let desktop = false
+  let gpui = false
   let consumer = false
   let apiRisk = false
   if (options.package !== undefined) {
-    if (!packages.some((pkg) => pkg.name === options.package))
+    if (native.some((pkg) => pkg.name === options.package)) gpui = true
+    else if (packages.some((pkg) => pkg.name === options.package))
+      selected.add(options.package)
+    else
       throw new Error(
-        `Expected a workspace package under crates/, got: ${options.package}`,
+        `Expected a workspace package under crates/ or desktop/, got: ${options.package}`,
       )
-    selected.add(options.package)
   }
   for (const path of paths.filter(isRustInput)) {
+    if (path.startsWith('desktop/') || path === 'scripts/build/gpui.ps1') {
+      gpui = true
+      continue
+    }
     if (path.startsWith('src-tauri/')) {
       desktop = true
+      if (/^src-tauri\/icons\/(128x128\.png|icon\.ico)$/.test(path)) gpui = true
       continue
     }
     const pkg = packages.find((pkg) => path.startsWith(`${pkg.dir}/`))
@@ -98,6 +108,13 @@ export function plan(members, paths, options = {}) {
     const file = path.slice(pkg.dir.length + 1)
     if (/^(tests\/|bench(es)?\/|src\/tests(\.rs$|\/))/.test(file)) continue
     consumer = true
+    if (
+      pkg.name === logging ||
+      native.some((member) =>
+        member.dependencies.some((dep) => dep.name === pkg.name),
+      )
+    )
+      gpui = true
     // Even a leaf module can be re-exported or implement a public type.
     if (!/^locales\/[^/]+\.ya?ml$/.test(file)) apiRisk = true
     if (pkg.name === logging) {
@@ -130,11 +147,10 @@ export function plan(members, paths, options = {}) {
   const matrix = [...groups.values()]
   const host = process.platform
   const boundaries = full || crates.length > 0
-  const formatTask = boundaries
-    ? 'rust-format-check'
-    : desktop
-      ? 'desktop-format-check'
-      : null
+  let formatTask = null
+  if (boundaries || (desktop && gpui)) formatTask = 'rust-format-check'
+  else if (desktop) formatTask = 'desktop-format-check'
+  else if (gpui) formatTask = 'gpui-format-check'
   return {
     paths,
     full,
@@ -149,6 +165,7 @@ export function plan(members, paths, options = {}) {
     format: formatTask !== null,
     formatTask,
     boundaries,
+    gpui: full || gpui,
     desktop: full || desktop ? 'validate' : consumer ? 'check' : 'none',
     localDesktop: full || desktop ? 'validate' : apiRisk ? 'check' : 'none',
   }

@@ -1,9 +1,49 @@
-use crate::config::PrfItem;
-use clash_verge_profile::ProxyChain;
+use crate::ProxyChain;
 use serde_yaml_ng::{Mapping, Value};
 use std::collections::HashMap;
+use tristr::TriStr;
 
-pub(crate) const PREFIX: &str = "🔗\u{2009}";
+const PREFIX: &str = "🔗\u{2009}";
+
+#[derive(Debug, thiserror::Error)]
+pub enum ChainError {
+    #[error("A chain needs at least two nodes")]
+    TooShort,
+    #[error("Proxy unavailable: {0}")]
+    Unavailable(TriStr),
+}
+
+impl ProxyChain {
+    pub fn connect(
+        group: &str,
+        nodes: Vec<TriStr>,
+        previous: Option<TriStr>,
+        available: impl Fn(&str) -> bool,
+    ) -> Result<Self, ChainError> {
+        if nodes.len() < 2 {
+            return Err(ChainError::TooShort);
+        }
+        for node in &nodes {
+            if node.starts_with(PREFIX) || !available(node.as_str()) {
+                return Err(ChainError::Unavailable(node.clone()));
+            }
+        }
+        let path = nodes.iter().map(|node| node.as_str()).collect::<Vec<_>>().join(" → ");
+        Ok(Self {
+            name: format!("{PREFIX}{path} 〔{group}〕").into(),
+            nodes,
+            previous,
+        })
+    }
+
+    pub fn promote<T: AsRef<str> + From<String>>(&self, members: &mut Vec<T>) {
+        if let Some(index) = members.iter().position(|item| item.as_ref() == self.name.as_str()) {
+            members[..=index].rotate_right(1);
+        } else {
+            members.insert(0, self.name.to_string().into());
+        }
+    }
+}
 
 fn names(nodes: &[Value]) -> impl Iterator<Item = &str> {
     nodes.iter().filter_map(|node| node.get("name")?.as_str())
@@ -29,8 +69,7 @@ fn build_chain(chain: &ProxyChain, originals: &HashMap<&str, &Value>) -> Option<
     Some(copies)
 }
 
-pub(super) fn isolate_generated(proxies: &[Value], groups: &mut Vec<Value>, pattern_to_hide: &str) {
-    // Snapshot GLOBAL before inserting application-managed outbounds.
+pub fn isolate_generated(proxies: &[Value], groups: &mut Vec<Value>, pattern_to_hide: &str) {
     if !names(groups).any(|name| name == "GLOBAL") {
         let members = ["DIRECT", "REJECT"]
             .into_iter()
@@ -50,7 +89,6 @@ pub(super) fn isolate_generated(proxies: &[Value], groups: &mut Vec<Value>, patt
             .iter()
             .any(|key| group.get(*key).and_then(Value::as_bool) == Some(true))
         {
-            // Mihomo applies filter to collected nodes, leaving explicit members intact.
             let filter = group
                 .get("filter")
                 .and_then(Value::as_str)
@@ -64,11 +102,8 @@ pub(super) fn isolate_generated(proxies: &[Value], groups: &mut Vec<Value>, patt
     }
 }
 
-pub(super) fn apply(config: &mut Mapping, profile: &PrfItem) {
-    if profile.proxy_chains.is_empty() {
-        return;
-    }
-    let selected: HashMap<_, _> = profile.selected_chains().collect();
+pub fn apply<'a>(config: &mut Mapping, chains: impl Iterator<Item = (&'a str, &'a ProxyChain)>) {
+    let selected: HashMap<_, _> = chains.collect();
     if selected.is_empty() {
         return;
     }
@@ -94,15 +129,12 @@ pub(super) fn apply(config: &mut Mapping, profile: &PrfItem) {
         let Some(chain) = selected.get(name) else {
             continue;
         };
-        // A fixed url-test can still fall back to a bare node when a hop fails.
-        // Pin the group only in the active runtime. Disconnect renders its original policy again.
         if group.get("type").and_then(Value::as_str) != Some("select") {
             group.insert("type".into(), "select".into());
         }
         if let Some(copies) = build_chain(chain, &originals) {
             generated.extend(copies);
         } else {
-            // Keep a selected but incomplete chain on a rejecting adapter, never the bare exit.
             let mut unavailable = Mapping::new();
             unavailable.insert("name".into(), chain.name.as_str().into());
             unavailable.insert("type".into(), "reject".into());
@@ -112,7 +144,6 @@ pub(super) fn apply(config: &mut Mapping, profile: &PrfItem) {
             .entry("proxies".into())
             .or_insert_with(|| Value::Sequence(Vec::new()));
         if let Some(members) = members.as_sequence_mut() {
-            // With store-selected disabled the first member takes traffic immediately on reload.
             members.insert(0, chain.name.as_str().into());
         }
     }

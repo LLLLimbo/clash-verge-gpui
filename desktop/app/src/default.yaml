@@ -1,0 +1,11 @@
+mode: rule
+log-level: info
+proxy-groups:
+  - name: 默认策略
+    type: select
+    proxies:
+      - DIRECT
+      - REJECT
+      - REJECT-DROP
+rules:
+  - MATCH,默认策略

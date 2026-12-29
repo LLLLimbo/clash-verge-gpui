@@ -46,6 +46,33 @@ args = ["test", "--locked", "-p", "clash-verge", "--all-features", "--tests"]
 [tasks.desktop-validate]
 dependencies = ["desktop-check", "desktop-clippy", "desktop-test"]
 
+[tasks.gpui-format]
+command = "cargo"
+args = ["fmt", "-p", "clash-verge-app", "-p", "clash-verge-gpui"]
+
+[tasks.gpui-format-check]
+command = "cargo"
+args = ["fmt", "-p", "clash-verge-app", "-p", "clash-verge-gpui", "--check"]
+
+[tasks.gpui-check]
+command = "cargo"
+args = ["check", "--locked", "-p", "clash-verge-app", "-p", "clash-verge-gpui"]
+
+[tasks.gpui-clippy]
+command = "cargo"
+args = ["clippy", "--locked", "-p", "clash-verge-app", "-p", "clash-verge-gpui", "--no-deps", "--all-targets", "--", "-D", "warnings"]
+
+[tasks.gpui-test]
+command = "pwsh"
+args = ["-NoProfile", "-File", "scripts/build/gpui.ps1", "-TestOnly"]
+
+[tasks.gpui-validate]
+dependencies = ["gpui-check", "gpui-clippy", "gpui-test"]
+
+[tasks.gpui-build]
+command = "pwsh"
+args = ["-NoProfile", "-File", "scripts/build/gpui.ps1", "${@}"]
+
 [tasks.install-logging-check]
 private = true
 command = "cargo"

@@ -1,0 +1,40 @@
+{
+  "version": "v1.19.36",
+  "geodata": {
+    "revision": "5c441ce8182db57b8b7ae07faf36e5a95505a419",
+    "files": [
+      {
+        "name": "Country.mmdb",
+        "asset": "country.mmdb",
+        "sha256": "fded1433834a974a398e7c8f2841246df152badbbb69264e4c14b24b98a63a66"
+      },
+      {
+        "name": "ASN.mmdb",
+        "asset": "GeoLite2-ASN.mmdb",
+        "sha256": "397f7c0549849a70463779c0710aa17c098ab705d98d0231f97e4cf4127a88c8"
+      },
+      {
+        "name": "geoip.dat",
+        "asset": "geoip.dat",
+        "sha256": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc"
+      },
+      {
+        "name": "geosite.dat",
+        "asset": "geosite.dat",
+        "sha256": "a483b587fb5662dbe383b0c96af7284e43992bc6d2aefff322e4005993bb51bc"
+      }
+    ]
+  },
+  "x64": {
+    "target": "x86_64",
+    "asset": "amd64-v2",
+    "archive": "60d89d16f76ab9125f771578b99d3ed227188ef6221f6e4efaeee74a228b902e",
+    "executable": "af1e0975c96a906ac2d8912be9fcec479a2ef8a23634766bf81420fb4824be3e"
+  },
+  "x86": {
+    "target": "i686",
+    "asset": "386",
+    "archive": "af2953bb43ee0eb8d64d0937c5d8caccf23718c80896e2d7e582c75348d7f9c5",
+    "executable": "15d0e64751cb8924dd07be3d505a29e0c5afc8a985a18c23da3ecb01f1888326"
+  }
+}

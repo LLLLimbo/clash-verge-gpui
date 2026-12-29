@@ -12,7 +12,6 @@ use crate::{
 use anyhow::Result;
 use clash_verge_logging::{Type, logging};
 use clash_verge_proxy_view::parent_selector;
-use std::collections::{HashMap, HashSet};
 use tauri_plugin_mihomo::models::{Proxy, ProxyType, Rule};
 use tristr::alias::String;
 
@@ -26,20 +25,12 @@ pub async fn toggle_proxy_profile(profile_index: String) {
     }
 }
 
-/// Whether rule traffic passes through `group_name`, following each group's current selection.
 fn rules_reach(groups: &[Proxy], rules: &[Rule], group_name: &str) -> bool {
-    let by_name: HashMap<&str, &Proxy> = groups.iter().map(|group| (group.name.as_str(), group)).collect();
-    let mut seen = HashSet::new();
-    rules.iter().any(|rule| {
-        let mut hop = by_name.get(rule.proxy.as_str()).copied();
-        while let Some(group) = hop.filter(|group| seen.insert(group.name.as_str())) {
-            if group.name == group_name {
-                return true;
-            }
-            hop = group.now.as_deref().and_then(|now| by_name.get(now).copied());
-        }
-        false
-    })
+    clash_verge_proxy_view::rules_reach(
+        groups.iter().map(|group| (group.name.as_str(), group.now.as_deref())),
+        rules.iter().map(|rule| rule.proxy.as_str()),
+        group_name,
+    )
 }
 
 async fn selector_to_follow(group_name: &str) -> Option<std::string::String> {

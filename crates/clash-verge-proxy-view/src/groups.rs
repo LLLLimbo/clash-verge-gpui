@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use serde_yaml_ng::{Mapping, Value};
 use tristr::alias::String;
@@ -99,9 +99,37 @@ pub fn parent_selector<'a>(config: &'a Mapping, group_name: &str) -> Option<&'a 
         .find(|name| *name != "GLOBAL")
 }
 
+pub fn rules_reach<'a>(
+    groups: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
+    destinations: impl IntoIterator<Item = &'a str>,
+    group_name: &str,
+) -> bool {
+    let by_name: HashMap<_, _> = groups.into_iter().collect();
+    let mut seen = HashSet::new();
+    destinations.into_iter().any(|mut hop| {
+        while let Some(next) = by_name.get(hop).filter(|_| seen.insert(hop)) {
+            if hop == group_name {
+                return true;
+            }
+            let Some(name) = next else { break };
+            hop = name;
+        }
+        false
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rule_paths_follow_selected_groups_and_terminate_on_cycles() {
+        let groups = [("Top", Some("Active")), ("Active", Some("Top")), ("Other", None)];
+        assert!(rules_reach(groups, ["Top"], "Active"));
+        assert!(rules_reach(groups, ["Top", "Other"], "Other"));
+        assert!(!rules_reach(groups, ["Top"], "Other"));
+        assert!(!rules_reach(groups, ["DIRECT"], "DIRECT"));
+    }
 
     #[test]
     fn view_keeps_first_position_and_last_scope_but_tray_uses_last_position() -> Result<(), serde_yaml_ng::Error> {

@@ -1,5 +1,6 @@
 mod construction;
 mod error;
+pub mod proxy_chain;
 pub mod selected_nodes;
 mod subscription_schedule;
 
